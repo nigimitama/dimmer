@@ -15,11 +15,17 @@ export function useUpdater(autoCheck: boolean | null, onError: (title: string, d
   const [progress, setProgress] = useState<Progress | null>(null);
   const updateRef = useRef<Update | null>(null);
   const checkerRef = useRef<UpdateChecker | null>(null);
+  const installingRef = useRef(false);
 
   useEffect(() => {
     const checker = createUpdateChecker<Update>({
       check: checkForUpdate,
       onUpdate: (found) => {
+        // Keep the update being installed: closing it would break the running download
+        if (installingRef.current) {
+          found.close().catch(() => {});
+          return;
+        }
         const previous = updateRef.current;
         updateRef.current = found;
         setUpdate(found);
@@ -44,9 +50,11 @@ export function useUpdater(autoCheck: boolean | null, onError: (title: string, d
 
   const install = useCallback(() => {
     const target = updateRef.current;
-    if (!target) return;
+    if (!target || installingRef.current) return;
+    installingRef.current = true;
     setProgress({ downloaded: 0, total: null });
     installUpdate(target, setProgress).catch((e) => {
+      installingRef.current = false;
       setProgress(null);
       logWarning(`update install failed: ${String(e)}`);
       onError("Couldn't install the update", String(e));

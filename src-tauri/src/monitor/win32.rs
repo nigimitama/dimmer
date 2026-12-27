@@ -73,6 +73,19 @@ pub(crate) fn build_idents(
     idents
 }
 
+/// GetLastError message with its hex code.
+/// DDC/CI and I2C errors (0xC02625xx) are documented in hex, so include it to make diagnosis easier
+fn last_error() -> String {
+    describe_os_error(&std::io::Error::last_os_error())
+}
+
+fn describe_os_error(e: &std::io::Error) -> String {
+    match e.raw_os_error() {
+        Some(code) => format!("{e} [0x{:08X}]", code as u32),
+        None => e.to_string(),
+    }
+}
+
 fn from_wide(buf: &[u16]) -> String {
     let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     String::from_utf16_lossy(&buf[..len])
@@ -260,10 +273,7 @@ impl MonitorBackend for WinBackend {
             GetVCPFeatureAndVCPFeatureReply(handle, VCP_BRIGHTNESS, None, &mut current, None)
         };
         if ok == 0 {
-            return Err(format!(
-                "輝度を読み取れません: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(format!("Couldn't read brightness: {}", last_error()));
         }
         Ok(current.min(100) as u8)
     }
@@ -274,10 +284,7 @@ impl MonitorBackend for WinBackend {
         let handle = snapshot.handle(id)?;
         let ok = unsafe { SetVCPFeature(handle, VCP_BRIGHTNESS, value.min(100) as u32) };
         if ok == 0 {
-            return Err(format!(
-                "輝度を変更できません: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(format!("Couldn't change brightness: {}", last_error()));
         }
         Ok(())
     }
@@ -311,6 +318,12 @@ mod tests {
                 name: "DELL U2720Q".into()
             }]
         );
+    }
+
+    #[test]
+    fn os_error_includes_hex_code() {
+        let e = std::io::Error::from_raw_os_error(0xC026_2582_u32 as i32);
+        assert!(describe_os_error(&e).ends_with("[0xC0262582]"));
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! 30秒ごとの tick で「今のスロット」と「適用済みのスロット」を比べ、必要なら輝度を適用する。
 //! 壁時計が想定より大きく進んだ（または戻った）tick は、スリープ復帰とみなして再適用する。
 
-use crate::monitor::{apply_with_retry, read_all, ApplyResult, MonitorBackend, RETRY_DELAYS};
+use crate::monitor::{
+    apply_with_retry, read_all, reread_while_unreadable, ApplyResult, MonitorBackend, RETRY_DELAYS,
+};
 use crate::schedule::{current_slot, ScheduleEntry, Slot};
 use crate::state::AppState;
 use chrono::{Local, NaiveDateTime};
@@ -97,7 +99,9 @@ pub fn run_once(
         log::info!("monitor configuration changed");
     }
     let Some(slot) = decision.apply else {
-        return decision.monitors_changed;
+        // Right after startup or resume, have the monitors re-read even with an empty schedule.
+        // Just after login or resume, monitors may not answer DDC/CI, so the UI's first read may have failed
+        return decision.first || decision.monitors_changed || decision.resumed;
     };
 
     log::info!("applying slot {} -> {}%", slot.id, slot.brightness);
@@ -128,7 +132,18 @@ pub fn spawn(app: AppHandle) {
                 now,
                 &std::thread::sleep,
             ) {
-                let _ = app.emit("monitors-updated", read_all(state.backend.as_ref()));
+                let monitors = read_all(state.backend.as_ref());
+                let _ = app.emit("monitors-updated", &monitors);
+                // Right after resume or a monitor being connected, some monitors can't answer DDC/CI yet, so wait and read again
+                reread_while_unreadable(
+                    state.backend.as_ref(),
+                    &monitors,
+                    &RETRY_DELAYS,
+                    &std::thread::sleep,
+                    &mut |m| {
+                        let _ = app.emit("monitors-updated", m);
+                    },
+                );
             }
             std::thread::sleep(TICK_INTERVAL);
         })
@@ -342,6 +357,15 @@ mod tests {
         let again = run_once(&backend, &scheduler, &entries(), at(19, 0, 30), &|_| {});
         assert!(!again);
         assert_eq!(backend.set_calls().len(), 2);
+    }
+
+    #[test]
+    fn run_once_reports_resume_without_slot() {
+        let backend = MockBackend::new(&[("a", "A", Some(50))]);
+        let scheduler = Mutex::new(SchedulerState::default());
+        assert!(run_once(&backend, &scheduler, &[], at(19, 0, 0), &|_| {}));
+        assert!(!run_once(&backend, &scheduler, &[], at(19, 0, 30), &|_| {}));
+        assert!(run_once(&backend, &scheduler, &[], at(21, 0, 0), &|_| {}));
     }
 
     #[test]

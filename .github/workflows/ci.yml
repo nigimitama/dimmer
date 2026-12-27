@@ -2,12 +2,27 @@ name: ci
 
 on:
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Debug info makes compilation, linking and the cache much bigger; CI never needs it
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
-  check:
-    runs-on: windows-latest
+  frontend:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -15,21 +30,45 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      # `pnpm build` runs `tsc -b` (type check incl. vite.config.ts) and then `vite build`
+      - run: pnpm build
+
+  rust-lint:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the toolchain pinned in src-tauri/rust-toolchain.toml
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      # src-tauri の generate_context! が dist/ を必要とするため、cargo の前にビルドする
-      - run: pnpm build
+          shared-key: rust-lint
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # generate_context! needs frontendDist to exist; the real frontend is built by the frontend job
+      - run: mkdir -p ../dist && echo '<!doctype html>' > ../dist/index.html
       - run: cargo fmt --check
-        working-directory: src-tauri
       - run: cargo clippy --all-targets -- -D warnings
+
+  rust-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
         working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-test
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: mkdir -p ../dist && echo '<!doctype html>' > ../dist/index.html
       - run: cargo test
-        working-directory: src-tauri

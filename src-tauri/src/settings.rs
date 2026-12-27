@@ -15,6 +15,13 @@ pub struct Settings {
     pub version: u32,
     pub autostart: bool,
     pub schedule: Vec<ScheduleEntry>,
+    /// Added after 1.0.2. Files written by 1.0.x don't have it, so it defaults to on
+    #[serde(default = "default_true")]
+    pub auto_update_check: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -23,6 +30,7 @@ impl Default for Settings {
             version: CURRENT_VERSION,
             autostart: true,
             schedule: default_schedule(),
+            auto_update_check: true,
         }
     }
 }
@@ -133,6 +141,7 @@ mod tests {
         assert_eq!(outcome, LoadOutcome::Created);
         assert_eq!(settings, Settings::default());
         assert!(settings.autostart);
+        assert!(settings.auto_update_check);
         assert!(path.exists());
     }
 
@@ -146,6 +155,7 @@ mod tests {
                 time: "12:00".into(),
                 brightness: 40,
             }],
+            auto_update_check: false,
             ..Default::default()
         };
         save(&path, &s).unwrap();
@@ -211,5 +221,44 @@ mod tests {
         assert!(!store.get().autostart);
         let (reloaded, _) = load_or_init(&path).unwrap();
         assert!(!reloaded.autostart);
+    }
+
+    #[test]
+    fn file_without_auto_update_check_loads_with_it_enabled() {
+        // settings.json written by 1.0.x has no auto_update_check field
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(
+            &path,
+            r#"{"version":1,"autostart":false,"schedule":[{"time":"07:30","brightness":55}]}"#,
+        )
+        .unwrap();
+        let (loaded, outcome) = load_or_init(&path).unwrap();
+        assert_eq!(outcome, LoadOutcome::Loaded);
+        assert!(loaded.auto_update_check);
+        assert!(!loaded.autostart);
+        assert_eq!(
+            loaded.schedule,
+            vec![ScheduleEntry {
+                time: "07:30".into(),
+                brightness: 55,
+            }]
+        );
+        assert!(!backup_path(&path).exists());
+    }
+
+    #[test]
+    fn store_update_persists_auto_update_check() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let (store, _) = SettingsStore::open(path.clone()).unwrap();
+        let updated = store.update(|s| s.auto_update_check = false).unwrap();
+        assert!(!updated.auto_update_check);
+        assert!(!store.get().auto_update_check);
+        let (reloaded, _) = load_or_init(&path).unwrap();
+        assert!(!reloaded.auto_update_check);
+        store.update(|s| s.auto_update_check = true).unwrap();
+        let (reloaded, _) = load_or_init(&path).unwrap();
+        assert!(reloaded.auto_update_check);
     }
 }

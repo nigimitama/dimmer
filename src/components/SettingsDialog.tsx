@@ -55,6 +55,17 @@ export function SettingsDialog({ settings, onChange, onError }: Props) {
                   .catch((e) => onError("Couldn't change autostart setting", String(e)))
               }
             />
+            <Switch
+              label="Check for updates automatically"
+              checked={settings?.auto_update_check ?? false}
+              disabled={settings === null}
+              onChange={(_, data) =>
+                api
+                  .setAutoUpdateCheck(data.checked)
+                  .then(onChange)
+                  .catch((e) => onError("Couldn't change update setting", String(e)))
+              }
+            />
             <Caption1>Version {version}</Caption1>
           </DialogContent>
           <DialogActions>

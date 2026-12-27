@@ -49,6 +49,9 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_FLAG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_monitors,
             commands::set_brightness_all,
@@ -57,6 +60,7 @@ pub fn run() {
             commands::save_schedule,
             commands::reset_schedule,
             commands::set_autostart,
+            commands::set_auto_update_check,
         ])
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");

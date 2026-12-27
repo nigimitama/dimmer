@@ -34,6 +34,18 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENCNkZBOEJGREI3NjM2RDMKUldUVE5uYmJ2Nmh2eS8rRk1iancxSjNkcjN0cHp2ZXBEWkxxcWdLUGppR2ZuV1RTTkQzaVBGRmcK",
+      "endpoints": [
+        "https://github.com/nigimitama/dimmer/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

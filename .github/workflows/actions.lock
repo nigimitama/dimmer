@@ -13,7 +13,7 @@ workflows:
         - 'actions/setup-node@v4.4.0'
         - 'pnpm/action-setup@v4.3.0'
         - 'swatinem/rust-cache@v2.9.3'
-        - 'tauri-apps/tauri-action@v0.6.2'
+        - 'tauri-apps/tauri-action@v1.0.1'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@v4.4.0'
         - 'github/gh-actions-lock@verify/v0.5.1'
@@ -43,8 +43,8 @@ dependencies:
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
         owner_id: 580492
         repo_id: 298565987
-    'tauri-apps/tauri-action@v0.6.2':
-        ref: 'v0.6.2'
-        commit: 'sha1-84b9d35b5fc46c1e45415bdb6144030364f7ebc5'
+    'tauri-apps/tauri-action@v1.0.1':
+        ref: 'v1.0.1'
+        commit: 'sha1-2bdb93444bec41549fade7826d20ae1631b599eb'
         owner_id: 54536011
         repo_id: 277927923

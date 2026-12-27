@@ -24,7 +24,7 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v4.3.0
       - uses: actions/setup-node@v4.4.0
         with:
@@ -43,7 +43,7 @@ jobs:
         shell: bash
         working-directory: src-tauri
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       # Installs the toolchain pinned in src-tauri/rust-toolchain.toml
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2.9.3
@@ -63,7 +63,7 @@ jobs:
         shell: bash
         working-directory: src-tauri
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2.9.3
         with:

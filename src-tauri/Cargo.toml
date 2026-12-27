@@ -1,6 +1,6 @@
 [package]
 name = "dimmer"
-version = "1.0.1"
+version = "1.0.2"
 description = "Monitor brightness manager"
 authors = ["nigimitama"]
 edition = "2021"

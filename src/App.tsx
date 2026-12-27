@@ -14,6 +14,8 @@ import { api, type ApplyResult, type Monitor, type Settings } from "./api";
 import { BrightnessPanel } from "./components/BrightnessPanel";
 import { SchedulePanel } from "./components/SchedulePanel";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { UpdateBanner } from "./components/UpdateBanner";
+import { useUpdater } from "./hooks/useUpdater";
 
 const useStyles = makeStyles({
   root: {
@@ -45,6 +47,8 @@ export default function App() {
       ),
     [dispatchToast, styles.detail],
   );
+
+  const { update, progress, install } = useUpdater(settings?.auto_update_check ?? null, notifyError);
 
   const refreshMonitors = useCallback(() => {
     api
@@ -86,6 +90,7 @@ export default function App() {
         <Title3>Dimmer</Title3>
         <SettingsDialog settings={settings} onChange={setSettings} onError={notifyError} />
       </header>
+      {update && <UpdateBanner version={update.version} progress={progress} onUpdate={install} />}
       <BrightnessPanel
         monitors={monitors}
         onMonitorsChange={updateMonitors}

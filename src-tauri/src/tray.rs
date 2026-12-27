@@ -3,9 +3,11 @@
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Theme};
+use tauri::{AppHandle, Emitter, Manager, Theme};
 
 const TRAY_ID: &str = "main-tray";
+/// The webview runs the update check, so the tray only asks it to (see src/lib/updateCheck.ts)
+pub const CHECK_FOR_UPDATES_EVENT: &str = "check-for-updates";
 const ICON_DARK: &[u8] = include_bytes!("../../assets/icon-dark.png");
 const ICON_LIGHT: &[u8] = include_bytes!("../../assets/icon-light.png");
 
@@ -37,8 +39,15 @@ fn toggle_main_window(app: &AppHandle) {
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Show/Hide", true, None::<&str>)?;
+    let check_updates = MenuItem::with_id(
+        app,
+        "check_updates",
+        "Check for updates",
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &quit])?;
+    let menu = Menu::with_items(app, &[&toggle, &check_updates, &quit])?;
     let theme = app
         .get_webview_window("main")
         .and_then(|w| w.theme().ok())
@@ -51,6 +60,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => toggle_main_window(app),
+            "check_updates" => {
+                if let Err(e) = app.emit_to("main", CHECK_FOR_UPDATES_EVENT, ()) {
+                    log::warn!("failed to request an update check: {e}");
+                }
+            }
             "quit" => app.exit(0),
             _ => {}
         })

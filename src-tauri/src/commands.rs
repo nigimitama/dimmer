@@ -89,3 +89,14 @@ pub fn set_autostart(
         .update(|s| s.autostart = enabled)
         .map_err(|e| format!("Couldn't save settings: {e}"))
 }
+
+#[tauri::command]
+pub fn set_auto_update_check(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<Settings, String> {
+    state
+        .settings
+        .update(|s| s.auto_update_check = enabled)
+        .map_err(|e| format!("Couldn't save settings: {e}"))
+}

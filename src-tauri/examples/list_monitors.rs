@@ -1,4 +1,4 @@
-//! 実機でモニターの ID・名前・輝度を確認する: cargo run --example list_monitors
+//! Print the ID, name and brightness of each real monitor: cargo run --example list_monitors
 use dimmer_lib::monitor::{read_all, win32::WinBackend};
 
 fn main() {

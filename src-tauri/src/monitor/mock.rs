@@ -1,4 +1,4 @@
-//! テスト用の MonitorBackend
+//! MonitorBackend for tests
 
 use super::{MonitorBackend, MonitorIdent};
 use std::collections::HashMap;
@@ -7,6 +7,8 @@ use std::sync::Mutex;
 pub struct MockBackend {
     monitors: Mutex<Vec<(MonitorIdent, Option<u8>)>>,
     remaining_failures: Mutex<HashMap<String, usize>>,
+    remaining_get_failures: Mutex<HashMap<String, usize>>,
+    get_calls: Mutex<usize>,
     set_calls: Mutex<Vec<(String, u8)>>,
 }
 
@@ -26,21 +28,35 @@ fn build(specs: &[(&str, &str, Option<u8>)]) -> Vec<(MonitorIdent, Option<u8>)> 
 }
 
 impl MockBackend {
-    /// (id, name, brightness)。brightness が None のモニターは DDC/CI 非対応として常に失敗する
+    /// (id, name, brightness). A monitor with brightness None has no DDC/CI support and always fails
     pub fn new(specs: &[(&str, &str, Option<u8>)]) -> Self {
         Self {
             monitors: Mutex::new(build(specs)),
             remaining_failures: Mutex::new(HashMap::new()),
+            remaining_get_failures: Mutex::new(HashMap::new()),
+            get_calls: Mutex::new(0),
             set_calls: Mutex::new(Vec::new()),
         }
     }
 
-    /// 次の `times` 回の set_brightness を失敗させる
+    /// Make the next `times` set_brightness calls fail
     pub fn fail_sets(&self, id: &str, times: usize) {
         self.remaining_failures
             .lock()
             .unwrap()
             .insert(id.to_string(), times);
+    }
+
+    /// Make the next `times` get_brightness calls fail
+    pub fn fail_gets(&self, id: &str, times: usize) {
+        self.remaining_get_failures
+            .lock()
+            .unwrap()
+            .insert(id.to_string(), times);
+    }
+
+    pub fn get_calls(&self) -> usize {
+        *self.get_calls.lock().unwrap()
     }
 
     pub fn set_calls(&self) -> Vec<(String, u8)> {
@@ -63,6 +79,13 @@ impl MonitorBackend for MockBackend {
     }
 
     fn get_brightness(&self, id: &str) -> Result<u8, String> {
+        *self.get_calls.lock().unwrap() += 1;
+        if let Some(n) = self.remaining_get_failures.lock().unwrap().get_mut(id) {
+            if *n > 0 {
+                *n -= 1;
+                return Err("transient read failure".into());
+            }
+        }
         let monitors = self.monitors.lock().unwrap();
         match monitors.iter().find(|(m, _)| m.id == id) {
             Some((_, Some(b))) => Ok(*b),

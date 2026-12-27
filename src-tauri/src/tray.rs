@@ -1,4 +1,4 @@
-//! トレイアイコンとメインウィンドウの表示切り替え
+//! Tray icon and showing/hiding the main window
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
@@ -36,8 +36,8 @@ fn toggle_main_window(app: &AppHandle) {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let toggle = MenuItem::with_id(app, "toggle", "表示/非表示", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "終了", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", "Show/Hide", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &quit])?;
     let theme = app
         .get_webview_window("main")

@@ -1,4 +1,4 @@
-//! スケジュール（時刻ごとの目標輝度）の計算と検証。I/O を持たない純粋関数のみ。
+//! Calculation and validation of the schedule (target brightness per time). Pure functions only, no I/O.
 
 use chrono::{NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
@@ -6,12 +6,12 @@ use std::collections::HashSet;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleEntry {
-    /// "HH:MM"（24時間表記、ゼロ埋め）
+    /// "HH:MM" (24-hour, zero-padded)
     pub time: String,
     pub brightness: u8,
 }
 
-/// スケジュールの1回分の発生。`id` はその回の発生日時で、日付が違えば別のスロットになる
+/// One occurrence of a schedule entry. `id` is when it occurs, so a different date means a different slot
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Slot {
     pub id: NaiveDateTime,
@@ -79,21 +79,21 @@ pub fn normalize(entries: &[ScheduleEntry]) -> Result<Vec<ScheduleEntry>, Vec<En
         if parse_time(&entry.time).is_none() {
             errors.push(EntryError {
                 index,
-                message: format!("時刻の形式が正しくありません: {:?}", entry.time),
+                message: format!("Invalid time format: {:?}", entry.time),
             });
             continue;
         }
         if entry.brightness > 100 {
             errors.push(EntryError {
                 index,
-                message: "輝度は 0〜100 で指定してください".into(),
+                message: "Brightness must be an integer from 0 to 100".into(),
             });
             continue;
         }
         if !seen.insert(entry.time.clone()) {
             errors.push(EntryError {
                 index,
-                message: format!("時刻 {} が重複しています", entry.time),
+                message: format!("{} is duplicated", entry.time),
             });
         }
     }
@@ -108,7 +108,7 @@ pub fn normalize(entries: &[ScheduleEntry]) -> Result<Vec<ScheduleEntry>, Vec<En
 pub fn format_errors(errors: &[EntryError]) -> String {
     errors
         .iter()
-        .map(|e| format!("{}行目: {}", e.index + 1, e.message))
+        .map(|e| format!("Row {}: {}", e.index + 1, e.message))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -286,6 +286,6 @@ mod tests {
             index: 1,
             message: "x".into(),
         }]);
-        assert_eq!(text, "2行目: x");
+        assert_eq!(text, "Row 2: x");
     }
 }

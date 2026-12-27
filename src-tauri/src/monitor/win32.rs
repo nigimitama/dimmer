@@ -1,4 +1,4 @@
-//! Win32 の Monitor Configuration API（DDC/CI）と DisplayConfig API（モニター名）による MonitorBackend 実装
+//! MonitorBackend implementation using the Win32 Monitor Configuration API (DDC/CI) and DisplayConfig API (monitor names)
 
 use super::{MonitorBackend, MonitorIdent};
 use std::collections::HashMap;
@@ -27,7 +27,7 @@ pub(crate) struct RawMonitor {
     pub description: String,
 }
 
-/// 列挙結果から一意な ID と表示名を作る。names のキーは小文字のデバイスパス
+/// Build unique IDs and display names from enumeration results. Keys of names are lowercase device paths
 pub(crate) fn build_idents(
     raw: &[RawMonitor],
     names: &HashMap<String, String>,
@@ -73,6 +73,19 @@ pub(crate) fn build_idents(
     idents
 }
 
+/// GetLastError message with its hex code.
+/// DDC/CI and I2C errors (0xC02625xx) are documented in hex, so include it to make diagnosis easier
+fn last_error() -> String {
+    describe_os_error(&std::io::Error::last_os_error())
+}
+
+fn describe_os_error(e: &std::io::Error) -> String {
+    match e.raw_os_error() {
+        Some(code) => format!("{e} [0x{:08X}]", code as u32),
+        None => e.to_string(),
+    }
+}
+
 fn from_wide(buf: &[u16]) -> String {
     let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     String::from_utf16_lossy(&buf[..len])
@@ -96,7 +109,7 @@ fn hmonitors() -> Vec<HMONITOR> {
     list
 }
 
-/// HMONITOR に属するアクティブなモニターのデバイスインターフェースパス
+/// Device interface paths of the active monitors belonging to an HMONITOR
 fn device_paths(hmon: HMONITOR) -> Vec<String> {
     let mut info = MONITORINFOEXW::default();
     info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
@@ -139,7 +152,7 @@ fn physical_monitors(hmon: HMONITOR) -> Vec<PHYSICAL_MONITOR> {
     monitors
 }
 
-/// 小文字のデバイスパス → EDID 由来の製品名
+/// Lowercase device path -> product name from EDID
 fn friendly_names() -> HashMap<String, String> {
     let mut names = HashMap::new();
     let (mut n_paths, mut n_modes) = (0u32, 0u32);
@@ -184,7 +197,7 @@ fn friendly_names() -> HashMap<String, String> {
     names
 }
 
-/// 列挙した物理モニターのハンドル。drop で解放する
+/// Handles of enumerated physical monitors, released on drop
 struct Snapshot(Vec<(MonitorIdent, HANDLE)>);
 
 impl Snapshot {
@@ -194,7 +207,7 @@ impl Snapshot {
         for hmon in hmonitors() {
             let paths = device_paths(hmon);
             for (i, pm) in physical_monitors(hmon).into_iter().enumerate() {
-                // PHYSICAL_MONITOR は packed 構造体なので、参照を取る前に値としてコピーする
+                // PHYSICAL_MONITOR is a packed struct, so copy the field by value before taking a reference
                 let description = pm.szPhysicalMonitorDescription;
                 raw.push(RawMonitor {
                     device_path: paths.get(i).cloned(),
@@ -212,7 +225,7 @@ impl Snapshot {
             .iter()
             .find(|(m, _)| m.id == id)
             .map(|(_, h)| *h)
-            .ok_or_else(|| "モニターが見つかりません".to_string())
+            .ok_or_else(|| "Monitor not found".to_string())
     }
 }
 
@@ -227,7 +240,7 @@ impl Drop for Snapshot {
 }
 
 pub struct WinBackend {
-    /// スケジューラーと手動操作が同時に DDC と通信しないようにする
+    /// Keep the scheduler and manual changes from talking DDC at the same time
     lock: Mutex<()>,
 }
 
@@ -260,10 +273,7 @@ impl MonitorBackend for WinBackend {
             GetVCPFeatureAndVCPFeatureReply(handle, VCP_BRIGHTNESS, None, &mut current, None)
         };
         if ok == 0 {
-            return Err(format!(
-                "輝度を読み取れません: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(format!("Couldn't read brightness: {}", last_error()));
         }
         Ok(current.min(100) as u8)
     }
@@ -274,10 +284,7 @@ impl MonitorBackend for WinBackend {
         let handle = snapshot.handle(id)?;
         let ok = unsafe { SetVCPFeature(handle, VCP_BRIGHTNESS, value.min(100) as u32) };
         if ok == 0 {
-            return Err(format!(
-                "輝度を変更できません: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(format!("Couldn't change brightness: {}", last_error()));
         }
         Ok(())
     }
@@ -311,6 +318,12 @@ mod tests {
                 name: "DELL U2720Q".into()
             }]
         );
+    }
+
+    #[test]
+    fn os_error_includes_hex_code() {
+        let e = std::io::Error::from_raw_os_error(0xC026_2582_u32 as i32);
+        assert!(describe_os_error(&e).ends_with("[0xC0262582]"));
     }
 
     #[test]

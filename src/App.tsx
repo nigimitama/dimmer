@@ -65,16 +65,19 @@ export default function App() {
     };
   }, [refreshMonitors, notifyError]);
 
+  const updateMonitors = useCallback(
+    (update: (monitors: Monitor[]) => Monitor[]) => setMonitors((prev) => prev && update(prev)),
+    [],
+  );
+
   const reportApply = useCallback(
-    (result: ApplyResult) => {
-      // Failures on monitors whose brightness can't be read (e.g. a laptop's built-in display) are expected, so don't notify
-      const unreadable = new Set((monitors ?? []).filter((m) => m.brightness === null).map((m) => m.id));
-      const failed = result.failed.filter((f) => !unreadable.has(f.id));
+    (result: ApplyResult, expectedFailures?: ReadonlySet<string>) => {
+      const failed = result.failed.filter((f) => !expectedFailures?.has(f.id));
       if (failed.length > 0) {
         notifyError("Couldn't apply to some monitors", failed.map((f) => `${f.name}: ${f.error}`).join("\n"));
       }
     },
-    [monitors, notifyError],
+    [notifyError],
   );
 
   return (
@@ -85,7 +88,7 @@ export default function App() {
       </header>
       <BrightnessPanel
         monitors={monitors}
-        onMonitorsChange={setMonitors}
+        onMonitorsChange={updateMonitors}
         onApplied={reportApply}
         onRescan={refreshMonitors}
         onError={notifyError}

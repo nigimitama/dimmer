@@ -1,4 +1,4 @@
-//! React から呼ぶ Tauri command
+//! Tauri commands called from React
 
 use crate::monitor::{apply_all, apply_one, read_all, ApplyResult, MonitorInfo};
 use crate::schedule::{default_schedule, format_errors, normalize, ScheduleEntry};
@@ -8,7 +8,7 @@ use chrono::Local;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
-/// DDC 通信は 1台あたり数十ms かかるので、UI スレッドを塞がないよう別スレッドで実行する
+/// DDC takes tens of ms per monitor, so run it on another thread to keep the UI thread free
 async fn blocking<T, F>(app: AppHandle, f: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -47,7 +47,7 @@ fn store_schedule(state: &AppState, entries: Vec<ScheduleEntry>) -> Result<Setti
     let settings = state
         .settings
         .update(|s| s.schedule = schedule)
-        .map_err(|e| format!("設定を保存できません: {e}"))?;
+        .map_err(|e| format!("Couldn't save settings: {e}"))?;
     state
         .scheduler
         .lock()
@@ -56,8 +56,8 @@ fn store_schedule(state: &AppState, entries: Vec<ScheduleEntry>) -> Result<Setti
     Ok(settings)
 }
 
-// save_schedule と reset_schedule は DDC を伴わないので同期 command にする。
-// UI スレッドで順番に処理されるため、保存の順序が入れ替わらない
+// save_schedule and reset_schedule don't touch DDC, so they are sync commands.
+// They run in order on the UI thread, so saves can't be reordered
 #[tauri::command]
 pub fn save_schedule(
     state: State<'_, AppState>,
@@ -83,9 +83,9 @@ pub fn set_autostart(
     } else {
         launcher.disable()
     };
-    result.map_err(|e| format!("自動起動の設定を変更できません: {e}"))?;
+    result.map_err(|e| format!("Couldn't change the autostart setting: {e}"))?;
     state
         .settings
         .update(|s| s.autostart = enabled)
-        .map_err(|e| format!("設定を保存できません: {e}"))
+        .map_err(|e| format!("Couldn't save settings: {e}"))
 }

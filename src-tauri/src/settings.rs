@@ -1,4 +1,4 @@
-//! 設定ファイル（settings.json）の読み書き
+//! Reading and writing the settings file (settings.json)
 
 use crate::schedule::{default_schedule, normalize, ScheduleEntry};
 use serde::{Deserialize, Serialize};
@@ -76,7 +76,7 @@ pub fn load_or_init(path: &Path) -> io::Result<(Settings, LoadOutcome)> {
     }
 }
 
-/// 一時ファイルに書いてから置き換える。書き込み中に落ちても元のファイルは壊れない
+/// Write to a temp file, then replace. A crash mid-write leaves the original file intact
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -108,7 +108,7 @@ impl SettingsStore {
         self.current.lock().unwrap().clone()
     }
 
-    /// 変更を適用して保存する。保存に失敗した場合はメモリ上の値も変えない
+    /// Apply a change and save. If saving fails, the in-memory value is left unchanged too
     pub fn update(&self, f: impl FnOnce(&mut Settings)) -> io::Result<Settings> {
         let mut current = self.current.lock().unwrap();
         let mut next = current.clone();

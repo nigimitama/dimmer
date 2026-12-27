@@ -24,7 +24,7 @@ Download the latest installer (`Dimmer_x.y.z_x64-setup.exe`) from the [releases]
 
 ## 🛠️ Development
 
-Requirements: Rust (stable), Node.js 22+, pnpm, Visual Studio Build Tools with the C++ workload.
+Requirements: Rust via rustup (the version pinned in `src-tauri/rust-toolchain.toml` is installed automatically), Node.js 22+, pnpm, Visual Studio Build Tools with the C++ workload.
 
 ```sh
 pnpm install

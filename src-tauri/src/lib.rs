@@ -16,8 +16,8 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 pub const AUTOSTART_FLAG: &str = "--autostart";
 
-/// 設定と OS の自動起動の登録を一致させる。
-/// 有効なら毎回登録し直し、実行ファイルの場所が変わっても（dev ビルド → インストール版など）正しいパスになるようにする
+/// Make the OS autostart registration match the settings.
+/// When enabled, re-register every time so the path stays right even if the executable moved (e.g. dev build to installed)
 fn sync_autostart(app: &AppHandle, enabled: bool) {
     let launcher = app.autolaunch();
     let result = if enabled {
@@ -35,7 +35,7 @@ fn sync_autostart(app: &AppHandle, enabled: bool) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // single-instance は最初に登録する必要がある
+        // single-instance must be registered first
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main_window(app)
         }))
@@ -77,7 +77,7 @@ pub fn run() {
         })
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
-                // × ボタンでは終了せず、トレイに隠す
+                // The close button hides to the tray instead of quitting
                 api.prevent_close();
                 let _ = window.hide();
             }

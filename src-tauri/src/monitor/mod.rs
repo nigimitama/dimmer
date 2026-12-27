@@ -1,4 +1,4 @@
-//! モニターの列挙と輝度の読み書き。OS 依存の部分は MonitorBackend の実装に閉じ込める
+//! Monitor enumeration and brightness reads/writes. OS-specific code stays inside MonitorBackend implementations
 
 #[cfg(test)]
 pub mod mock;
@@ -17,7 +17,7 @@ pub struct MonitorIdent {
 pub struct MonitorInfo {
     pub id: String,
     pub name: String,
-    /// 読み取れなければ None（DDC/CI 非対応のモニターなど）
+    /// None if it couldn't be read (e.g. a monitor without DDC/CI support)
     pub brightness: Option<u8>,
 }
 
@@ -41,7 +41,7 @@ impl ApplyResult {
 }
 
 pub trait MonitorBackend: Send + Sync {
-    /// 接続中のモニターを列挙する。DDC 通信は行わない
+    /// List connected monitors. Does not talk DDC
     fn list(&self) -> Vec<MonitorIdent>;
     fn get_brightness(&self, id: &str) -> Result<u8, String>;
     fn set_brightness(&self, id: &str, value: u8) -> Result<(), String>;
@@ -170,14 +170,14 @@ pub fn apply_one(backend: &dyn MonitorBackend, id: &str, value: u8) -> ApplyResu
             failed: vec![ApplyFailure {
                 id: id.into(),
                 name: id.into(),
-                error: "モニターが見つかりません".into(),
+                error: "Monitor not found".into(),
             }],
         };
     }
     apply_to(backend, &targets, value)
 }
 
-/// 全モニターに適用し、失敗したモニターだけを delays の間隔でリトライする
+/// Apply to all monitors, retrying only the failed ones at the given delays
 pub fn apply_with_retry(
     backend: &dyn MonitorBackend,
     value: u8,

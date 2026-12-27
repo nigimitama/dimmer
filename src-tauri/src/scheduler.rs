@@ -1,5 +1,5 @@
-//! 30秒ごとの tick で「今のスロット」と「適用済みのスロット」を比べ、必要なら輝度を適用する。
-//! 壁時計が想定より大きく進んだ（または戻った）tick は、スリープ復帰とみなして再適用する。
+//! Every 30-second tick compares the current slot with the applied slot and applies brightness if needed.
+//! A tick where the wall clock jumped further than expected (or went backwards) counts as a resume and reapplies.
 
 use crate::monitor::{
     apply_with_retry, read_all, reread_while_unreadable, ApplyResult, MonitorBackend, RETRY_DELAYS,
@@ -49,8 +49,8 @@ impl SchedulerState {
         self.last_monitor_ids = monitor_ids;
 
         if first || resumed || monitors_changed {
-            // 再適用に失敗しても、次の tick でまた試すことになる。
-            // 失敗回数も数え直し、復帰前の失敗が続いていてもすぐには諦めないようにする
+            // If reapplying fails, the next tick tries again.
+            // Reset the failure count too, so failures from before the resume don't make us give up right away
             self.last_applied = None;
             self.failed_ticks = 0;
         }
@@ -75,14 +75,14 @@ impl SchedulerState {
         done
     }
 
-    /// スケジュールの保存時に呼ぶ。編集した瞬間には輝度を変えず、次のスロットから効かせる
+    /// Call when the schedule is saved. Editing doesn't change brightness immediately; it takes effect from the next slot
     pub fn mark_current_applied(&mut self, entries: &[ScheduleEntry], now: NaiveDateTime) {
         self.last_applied = current_slot(entries, now).map(|s| s.id);
         self.failed_ticks = 0;
     }
 }
 
-/// tick を1回処理する。monitors-updated を送るべきなら true を返す
+/// Process one tick. Returns true if monitors-updated should be sent
 pub fn run_once(
     backend: &dyn MonitorBackend,
     scheduler: &Mutex<SchedulerState>,
@@ -200,7 +200,7 @@ mod tests {
         }
     }
 
-    /// 1回目の tick で適用し、成功を記録した状態を作る
+    /// Build a state that applied on the first tick and recorded success
     fn applied_at(now: NaiveDateTime) -> SchedulerState {
         let mut s = SchedulerState::default();
         let d = s.tick(now, ids(), &entries());
@@ -317,7 +317,7 @@ mod tests {
             assert!(!s.record_result(d.apply.unwrap(), &all_failed()));
             now += ChronoDuration::seconds(30);
         }
-        // スリープから復帰した直後の1回目の失敗では、まだ諦めない
+        // Don't give up on the first failure right after resuming from sleep
         let d = s.tick(now + ChronoDuration::hours(1), ids(), &entries());
         assert!(d.resumed);
         assert!(!s.record_result(d.apply.unwrap(), &all_failed()));
@@ -325,7 +325,7 @@ mod tests {
 
     #[test]
     fn saving_schedule_marks_current_slot_applied() {
-        // 19:00 に 18:00 のスロットを適用済み。そこへ 18:30 のエントリを追加して保存する
+        // The 18:00 slot was applied at 19:00. Then an 18:30 entry is added and saved
         let mut s = applied_at(at(19, 0, 0));
         let mut edited = entries();
         edited.push(ScheduleEntry {
@@ -333,7 +333,7 @@ mod tests {
             brightness: 50,
         });
         s.mark_current_applied(&edited, at(19, 0, 5));
-        // mark しなければ 18:30 のスロットが新しく適用されるが、mark したので適用されない
+        // Without the mark, the 18:30 slot would be applied as new; with it, nothing is applied
         assert_eq!(s.tick(at(19, 0, 30), ids(), &edited).apply, None);
     }
 
